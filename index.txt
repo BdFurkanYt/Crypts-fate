@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CryptoFolio - Your Personal Crypto Tracker</title>
+    
+    <!-- CDN for Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- CDN for Firebase (v9+ modular SDKs) -->
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore-compat.js"></script>
+
+    <!-- Internal CSS -->
+    <style>
+        /* --- Global Styles & Variables --- */
+        :root {
+            --primary-color: #FFC107; /* Yellow/Gold */
+            --bg-color: #121212;
+            --surface-color: #1E1E1E;
+            --text-color: #FFFFFF;
+            --text-secondary-color: #B0B0B0;
+            --green: #4CAF50;
+            --red: #F44336;
+            --border-color: #333333;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            line-height: 1.6;
+        }
+
+        /* --- Page & Layout --- */
+        .page {
+            display: none; /* Hide all pages by default */
+            padding: 2rem 1rem;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        /* --- Header / Navigation --- */
+        header {
+            background-color: var(--surface-color);
+            padding: 1rem;
+            border-bottom: 1px solid var(--border-color);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--primary-color);
+            text-decoration: none;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 1.5rem;
+        }
+
+        .nav-link {
+            color: var(--text-color);
+            text-decoration: none;
+            font-weight: 500;
+            cursor: pointer;
+            transition: color 0.2s ease-in-out;
+        }
+        
+        .nav-link:hover, .nav-link.active {
+            color: var(--primary-color);
+        }
+
+        #auth-links, #app-links {
+            display: none;
+        }
+
+        /* --- Utility Classes --- */
+        .container {
+            padding: 0 1rem;
+        }
+        .text-center { text-align: center; }
+        .price-up { color: var(--green); }
+        .price-down { color: var(--red); }
+        .mt-2 { margin-top: 2rem; }
+
+        /* --- Form Elements (Login/Signup) --- */
+        .form-container {
+            max-width: 400px;
+            margin: 2rem auto;
+            padding: 2rem;
+            background-color: var(--surface-color);
+            border-radius: 8px;
+        }
+        .form-container h2 {
+            margin-bottom: 1.5rem;
+            color: var(--primary-color);
+        }
+        .form-group {
+            margin-bottom: 1rem;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: var(--text-secondary-color);
+        }
+        .form-group input {
+            width: 100%;
+            padding: 0.75rem;
+            background-color: var(--bg-color);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            color: var(--text-color);
+            font-size: 1rem;
+        }
+        .btn {
+            display: inline-block;
+            width: 100%;
+            padding: 0.75rem;
+            background-color: var(--primary-color);
+            color: var(--bg-color);
+            border: none;
+            border-radius: 4px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            text-align: center;
+            transition: opacity 0.2s ease-in-out;
+        }
+        .btn:hover { opacity: 0.9; }
+        .auth-switch {
+            margin-top: 1rem;
+            color: var(--text-secondary-color);
+        }
+        .auth-switch a {
+            color: var(--primary-color);
+            text-decoration: none;
+            cursor: pointer;
+        }
+        .error-message {
+            color: var(--red);
+            margin-top: 1rem;
+            text-align: center;
+        }
+
+        /* --- Crypto List / Table --- */
+        .crypto-list-header {
+            display: grid;
+            grid-template-columns: 50px 3fr 2fr 2fr 1fr;
+            gap: 1rem;
+            padding: 0.75rem 1rem;
+            font-weight: bold;
+            color: var(--text-secondary-color);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .crypto-item {
+            display: grid;
+            grid-template-columns: 50px 3fr 2fr 2fr 1fr;
+            gap: 1rem;
+            align-items: center;
+            padding: 1rem;
+            background-color: var(--surface-color);
+            border-radius: 8px;
+            margin-bottom: 0.75rem;
+            cursor: pointer;
+            transition: background-color 0.2s ease-in-out;
+        }
+        
+        .crypto-item:hover {
+            background-color: #2a2a2a;
+        }
+
+        .crypto-item .name-symbol {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .crypto-item img {
+            width: 32px;
+            height: 32px;
+        }
+
+        .crypto-item .symbol {
+            text-transform: uppercase;
+            color: var(--text-secondary-color);
+        }
+        
+        .watchlist-action {
+            justify-self: center;
+            font-size: 1.5rem;
+            color: var(--text-secondary-color);
+            transition: color 0.2s ease-in-out;
+            cursor: pointer;
+        }
+        
+        .watchlist-action:hover {
+            color: var(--primary-color);
+        }
+
+        .watchlist-action.in-watchlist {
+            color: var(--primary-color);
+        }
+
+        /* --- Loading Spinner --- */
+        .loader-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 50vh;
+        }
+        .loader {
+            border: 4px solid var(--surface-color);
+            border-top: 4px solid var(--primary-color);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* --- Chart Modal --- */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1001;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.7);
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background-color: var(--surface-color);
+            padding: 20px;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 800px;
+            position: relative;
+        }
+
+        .close-modal {
+            color: var(--text-secondary-color);
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .close-modal:hover,
+        .close-modal:focus {
+            color: var(--primary-color);
+        }
+        
+        #chart-container {
+            height: 400px;
+        }
+
+        /* --- Responsive Design --- */
+        @media (max-width: 768px) {
+            .nav-links {
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                width: 100%;
+                background-color: var(--surface-color);
+                justify-content: space-around;
+                padding: 0.75rem 0;
+                border-top: 1px solid var(--border-color);
+                gap: 0;
+            }
+
+            .page {
+                padding-bottom: 70px; /* Space for bottom nav */
+            }
+            
+            #logout-btn {
+                display: none; /* Hide top logout on mobile, could be moved to profile */
+            }
+
+            .crypto-list-header {
+                display: none; /* Hide header on mobile, info is in the item */
+            }
+
+            .crypto-item {
+                grid-template-columns: 50px 3fr 2fr;
+                grid-template-rows: 1fr 1fr;
+                padding: 0.75rem;
+            }
+            .crypto-item .name-symbol {
+                grid-column: 2 / 3;
+            }
+            .crypto-item .price {
+                grid-column: 3 / 4;
+                text-align: right;
+            }
+            .crypto-item .change {
+                grid-column: 3 / 4;
+                grid-row: 2 / 3;
+                text-align: right;
+            }
+            .crypto-item .watchlist-action {
+                grid-column: 1 / 2;
+                grid-row: 1 / 3;
+                font-size: 1.8rem;
+            }
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- Header & Navigation -->
+    <header>
+        <nav>
+            <a href="#" class="logo">CryptoFolio</a>
+            <div id="app-links" class="nav-links">
+                <a class="nav-link" data-page="dashboard-page">Dashboard</a>
+                <a class="nav-link" data-page="watchlist-page">Watchlist</a>
+                <a class="nav-link" data-page="profile-page">Profile</a>
+                <a href="#" id="logout-btn" class="nav-link">Logout</a>
+            </div>
+        </nav>
+    </header>
+
+    <main class="container">
+        <!-- Loading Spinner -->
+        <div id="loading-spinner" class="loader-container page">
+            <div class="loader"></div>
+        </div>
+
+        <!-- Login Page -->
+        <div id="login-page" class="page">
+            <div class="form-container">
+                <h2 class="text-center">Login</h2>
+                <form id="login-form">
+                    <div class="form-group">
+                        <label for="login-email">Email</label>
+                        <input type="email" id="login-email" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="login-password">Password</label>
+                        <input type="password" id="login-password" required>
+                    </div>
+                    <button type="submit" class="btn">Login</button>
+                    <p id="login-error" class="error-message"></p>
+                </form>
+                <p class="text-center auth-switch">Don't have an account? <a id="show-signup">Sign Up</a></p>
+            </div>
+        </div>
+
+        <!-- Signup Page -->
+        <div id="signup-page" class="page">
+            <div class="form-container">
+                <h2 class="text-center">Sign Up</h2>
+                <form id="signup-form">
+                    <div class="form-group">
+                        <label for="signup-email">Email</label>
+                        <input type="email" id="signup-email" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="signup-password">Password</label>
+                        <input type="password" id="signup-password" required>
+                    </div>
+                    <button type="submit" class="btn">Create Account</button>
+                    <p id="signup-error" class="error-message"></p>
+                </form>
+                <p class="text-center auth-switch">Already have an account? <a id="show-login">Login</a></p>
+            </div>
+        </div>
+
+        <!-- Dashboard Page -->
+        <div id="dashboard-page" class="page">
+            <h1>Top 100 Cryptocurrencies</h1>
+            <div class="crypto-list-header mt-2">
+                <div></div>
+                <div>Name</div>
+                <div>Price</div>
+                <div>24h Change</div>
+                <div class="text-center">Watch</div>
+            </div>
+            <div id="dashboard-list"></div>
+        </div>
+
+        <!-- Watchlist Page -->
+        <div id="watchlist-page" class="page">
+            <h1>My Watchlist</h1>
+            <div id="watchlist-list" class="mt-2"></div>
+        </div>
+        
+        <!-- Profile Page -->
+        <div id="profile-page" class="page">
+            <h1>Profile</h1>
+            <div class="form-container">
+                <p><strong>Email:</strong> <span id="user-email-display"></span></p>
+                <button id="mobile-logout-btn" class="btn mt-2">Logout</button>
+            </div>
+        </div>
+
+    </main>
+    
+    <!-- Chart Modal -->
+    <div id="chart-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-modal">&times;</span>
+            <h2 id="modal-coin-name"></h2>
+            <div id="chart-container">
+                <canvas id="coin-chart"></canvas>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Internal JavaScript -->
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+
+        // =================================================================
+        // FIREBASE CONFIGURATION
+        // =================================================================
+        // TODO: Replace the following with your app's Firebase project configuration
+        const firebaseConfig = {
+  apiKey: "AIzaSyDHcWy0c3dQhvNtdG8Sa6-GtL0NZa2wU2Y",
+  authDomain: "crypts-fate.firebaseapp.com",
+  projectId: "crypts-fate",
+  storageBucket: "crypts-fate.firebasestorage.app",
+  messagingSenderId: "30383322203",
+  appId: "1:30383322203:web:1819111fbabe008125bb7e"
+};
+
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        // =================================================================
+        // COINGECKO API CONFIGURATION
+        // =================================================================
+        // Note: CoinGecko API key is optional for the free tier.
+        const COINGECKO_API_KEY = "CG-fktJnVqkGAn6AG9YHfKSEQSb"; // Optional
+        const API_BASE_URL = 'https://api.coingecko.com/api/v3';
+
+
+        // =================================================================
+        // GLOBAL STATE & VARIABLES
+        // =================================================================
+        let currentUser = null;
+        let userWatchlist = [];
+        let chartInstance = null;
+        let allCoinsData = [];
+
+
+        // =================================================================
+        // DOM ELEMENT REFERENCES
+        // =================================================================
+        const pages = document.querySelectorAll('.page');
+        const navLinks = document.querySelectorAll('.nav-link');
+        const appLinks = document.getElementById('app-links');
+        
+        // Auth Forms
+        const loginForm = document.getElementById('login-form');
+        const signupForm = document.getElementById('signup-form');
+        const loginEmailInput = document.getElementById('login-email');
+        const loginPasswordInput = document.getElementById('login-password');
+        const signupEmailInput = document.getElementById('signup-email');
+        const signupPasswordInput = document.getElementById('signup-password');
+        const loginError = document.getElementById('login-error');
+        const signupError = document.getElementById('signup-error');
+        
+        // Auth Page Toggles
+        const showSignupBtn = document.getElementById('show-signup');
+        const showLoginBtn = document.getElementById('show-login');
+
+        // Logout Buttons
+        const logoutBtn = document.getElementById('logout-btn');
+        const mobileLogoutBtn = document.getElementById('mobile-logout-btn');
+
+        // Page Content Containers
+        const dashboardList = document.getElementById('dashboard-list');
+        const watchlistList = document.getElementById('watchlist-list');
+        const userEmailDisplay = document.getElementById('user-email-display');
+
+        // Modal Elements
+        const chartModal = document.getElementById('chart-modal');
+        const closeModalBtn = document.querySelector('.close-modal');
+        const modalCoinName = document.getElementById('modal-coin-name');
+        const chartCanvas = document.getElementById('coin-chart');
+
+
+        // =================================================================
+        // PAGE NAVIGATION LOGIC
+        // =================================================================
+        
+        /**
+         * Hides all pages and shows the one with the specified ID.
+         * @param {string} pageId The ID of the page to display.
+         */
+        const showPage = (pageId) => {
+            pages.forEach(page => {
+                page.classList.remove('active');
+            });
+            const activePage = document.getElementById(pageId);
+            if (activePage) {
+                activePage.classList.add('active');
+            }
+            
+            // Update active state on nav links
+            navLinks.forEach(link => {
+                link.classList.remove('active');
+                if (link.dataset.page === pageId) {
+                    link.classList.add('active');
+                }
+            });
+        };
+        
+        // Navigation event listeners
+        navLinks.forEach(link => {
+            link.addEventListener('click', (e) => {
+                const pageId = e.target.dataset.page;
+                if (pageId) {
+                    showPage(pageId);
+                }
+            });
+        });
+
+
+        // =================================================================
+        // AUTHENTICATION STATE OBSERVER (The Core of the App)
+        // =================================================================
+        
+        /**
+         * Listens for changes in the user's authentication state.
+         * This function determines what the user sees (login page vs. app).
+         */
+        auth.onAuthStateChanged(async (user) => {
+            if (user) {
+                // User is signed in
+                currentUser = user;
+                appLinks.style.display = 'flex';
+                showPage('loading-spinner');
+                
+                userEmailDisplay.textContent = user.email;
+                
+                await fetchUserWatchlist();
+                await loadDashboard();
+                showPage('dashboard-page');
+
+            } else {
+                // User is signed out
+                currentUser = null;
+                userWatchlist = [];
+                appLinks.style.display = 'none';
+                showPage('login-page');
+            }
+        });
+
+
+        // =================================================================
+        // AUTHENTICATION FUNCTIONS (SIGNUP, LOGIN, LOGOUT)
+        // =================================================================
+        
+        // Handle User Signup
+        signupForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const email = signupEmailInput.value;
+            const password = signupPasswordInput.value;
+            signupError.textContent = '';
+
+            auth.createUserWithEmailAndPassword(email, password)
+                .then((userCredential) => {
+                    // Create a corresponding user document in Firestore
+                    db.collection('users').doc(userCredential.user.uid).set({
+                        email: userCredential.user.email,
+                        watchlist: [] // Initialize with an empty watchlist
+                    }).catch(error => console.error("Error creating user document: ", error));
+                })
+                .catch((error) => {
+                    signupError.textContent = error.message;
+                });
+        });
+
+        // Handle User Login
+        loginForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const email = loginEmailInput.value;
+            const password = loginPasswordInput.value;
+            loginError.textContent = '';
+            
+            auth.signInWithEmailAndPassword(email, password)
+                .catch((error) => {
+                    loginError.textContent = error.message;
+                });
+        });
+
+        // Handle User Logout
+        const handleLogout = () => {
+            auth.signOut().catch(error => console.error("Logout Error: ", error));
+        };
+        logoutBtn.addEventListener('click', handleLogout);
+        mobileLogoutBtn.addEventListener('click', handleLogout);
+
+        // Toggle between login and signup forms
+        showSignupBtn.addEventListener('click', () => showPage('signup-page'));
+        showLoginBtn.addEventListener('click', () => showPage('login-page'));
+
+
+        // =================================================================
+        // FIRESTORE DATABASE FUNCTIONS
+        // =================================================================
+        
+        /**
+         * Fetches the current user's watchlist from Firestore and stores it locally.
+         */
+        const fetchUserWatchlist = async () => {
+            if (!currentUser) return;
+            try {
+                const userDoc = await db.collection('users').doc(currentUser.uid).get();
+                if (userDoc.exists) {
+                    userWatchlist = userDoc.data().watchlist || [];
+                }
+            } catch (error) {
+                console.error("Error fetching watchlist: ", error);
+            }
+        };
+        
+        /**
+         * Adds a coin to the user's watchlist in Firestore.
+         * @param {string} coinId - The ID of the coin to add (e.g., 'bitcoin').
+         */
+        const addToWatchlist = async (coinId) => {
+            if (!currentUser) return;
+            const userRef = db.collection('users').doc(currentUser.uid);
+            try {
+                await userRef.update({
+                    watchlist: firebase.firestore.FieldValue.arrayUnion(coinId)
+                });
+                userWatchlist.push(coinId); // Update local state
+                updateWatchlistButtons(coinId);
+                console.log(`${coinId} added to watchlist.`);
+            } catch (error) {
+                console.error("Error adding to watchlist: ", error);
+            }
+        };
+        
+        /**
+         * Removes a coin from the user's watchlist in Firestore.
+         * @param {string} coinId - The ID of the coin to remove.
+         */
+        const removeFromWatchlist = async (coinId) => {
+            if (!currentUser) return;
+            const userRef = db.collection('users').doc(currentUser.uid);
+            try {
+                await userRef.update({
+                    watchlist: firebase.firestore.FieldValue.arrayRemove(coinId)
+                });
+                userWatchlist = userWatchlist.filter(id => id !== coinId); // Update local state
+                updateWatchlistButtons(coinId);
+                // If on watchlist page, re-render the list
+                if (document.getElementById('watchlist-page').classList.contains('active')) {
+                    loadWatchlist();
+                }
+                console.log(`${coinId} removed from watchlist.`);
+            } catch (error) {
+                console.error("Error removing from watchlist: ", error);
+            }
+        };
+
+
+        // =================================================================
+        // COINGECKO API FETCH FUNCTIONS
+        // =================================================================
+        
+        /**
+         * Fetches the top 100 cryptocurrencies by market cap.
+         * @returns {Promise<Array>} A promise that resolves to an array of coin data.
+         */
+        const fetchTop100Coins = async () => {
+            const url = `${API_BASE_URL}/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=100&page=1&sparkline=false`;
+            try {
+                const response = await fetch(url);
+                if (!response.ok) throw new Error('Network response was not ok');
+                const data = await response.json();
+                allCoinsData = data; // Cache the data
+                return data;
+            } catch (error) {
+                console.error("Failed to fetch top 100 coins:", error);
+                return [];
+            }
+        };
+        
+        /**
+         * Fetches data for specific coins based on a list of IDs.
+         * @param {Array<string>} coinIds - An array of coin IDs.
+         * @returns {Promise<Array>} A promise that resolves to an array of coin data.
+         */
+        const fetchCoinsByIds = async (coinIds) => {
+            if (coinIds.length === 0) return [];
+            const ids = coinIds.join(',');
+            const url = `${API_BASE_URL}/coins/markets?vs_currency=usd&ids=${ids}&sparkline=false`;
+            try {
+                const response = await fetch(url);
+                if (!response.ok) throw new Error('Network response was not ok');
+                return await response.json();
+            } catch (error) {
+                console.error("Failed to fetch coins by IDs:", error);
+                return [];
+            }
+        };
+        
+        /**
+         * Fetches historical chart data for a specific coin.
+         * @param {string} coinId - The ID of the coin.
+         * @returns {Promise<Object>} A promise that resolves to the chart data.
+         */
+        const fetchCoinChartData = async (coinId) => {
+            const url = `${API_BASE_URL}/coins/${coinId}/market_chart?vs_currency=usd&days=7`;
+             try {
+                const response = await fetch(url);
+                if (!response.ok) throw new Error('Network response was not ok');
+                return await response.json();
+            } catch (error) {
+                console.error("Failed to fetch chart data:", error);
+                return null;
+            }
+        };
+
+
+        // =================================================================
+        // UI RENDERING & DATA LOADING
+        // =================================================================
+        
+        /**
+         * Loads and displays the top 100 coins on the dashboard.
+         */
+        const loadDashboard = async () => {
+            dashboardList.innerHTML = `<div class="loader-container"><div class="loader"></div></div>`;
+            const coins = await fetchTop100Coins();
+            renderCoinList(coins, dashboardList);
+        };
+
+        /**
+         * Loads and displays the user's watchlist coins.
+         */
+        const loadWatchlist = async () => {
+            watchlistList.innerHTML = `<div class="loader-container"><div class="loader"></div></div>`;
+            const coins = await fetchCoinsByIds(userWatchlist);
+            if (coins.length === 0) {
+                watchlistList.innerHTML = `<p class="text-center mt-2">Your watchlist is empty. Add coins from the Dashboard.</p>`;
+            } else {
+                renderCoinList(coins, watchlistList);
+            }
+        };
+
+        // Add event listeners to trigger data loading when navigating to a page
+        document.querySelector('[data-page="dashboard-page"]').addEventListener('click', loadDashboard);
+        document.querySelector('[data-page="watchlist-page"]').addEventListener('click', loadWatchlist);
+        
+        /**
+         * Renders a list of coins into a specified container.
+         * @param {Array<Object>} coins - The array of coin data from the API.
+         * @param {HTMLElement} container - The DOM element to render the list into.
+         */
+        const renderCoinList = (coins, container) => {
+            container.innerHTML = ''; // Clear previous content
+            if (!coins || coins.length === 0) {
+                 container.innerHTML = `<p class="text-center mt-2">Could not fetch data.</p>`;
+                 return;
+            }
+
+            coins.forEach(coin => {
+                const priceChange = coin.price_change_percentage_24h;
+                const priceChangeClass = priceChange >= 0 ? 'price-up' : 'price-down';
+                const isInWatchlist = userWatchlist.includes(coin.id);
+
+                const coinElement = document.createElement('div');
+                coinElement.classList.add('crypto-item');
+                coinElement.dataset.coinId = coin.id;
+                coinElement.dataset.coinName = coin.name;
+                
+                coinElement.innerHTML = `
+                    <img src="${coin.image}" alt="${coin.name}">
+                    <div class="name-symbol">
+                        <span>${coin.name}</span>
+                        <span class="symbol">${coin.symbol}</span>
+                    </div>
+                    <div class="price">$${coin.current_price.toLocaleString()}</div>
+                    <div class="change ${priceChangeClass}">${priceChange ? priceChange.toFixed(2) : '0.00'}%</div>
+                    <div class="watchlist-action" data-coin-id="${coin.id}">
+                        ${isInWatchlist ? '★' : '☆'}
+                    </div>
+                `;
+
+                // Add event listener to the whole item for the chart modal
+                coinElement.addEventListener('click', (e) => {
+                    // Prevent modal from opening if the star is clicked
+                    if (!e.target.classList.contains('watchlist-action')) {
+                        openChartModal(coin.id, coin.name);
+                    }
+                });
+
+                // Add event listener for the watchlist add/remove button
+                const actionButton = coinElement.querySelector('.watchlist-action');
+                actionButton.addEventListener('click', (e) => {
+                    e.stopPropagation(); // Prevents the chart modal from opening
+                    handleWatchlistAction(coin.id);
+                });
+
+                container.appendChild(coinElement);
+            });
+        };
+        
+        /**
+         * Toggles a coin in the user's watchlist.
+         * @param {string} coinId - The ID of the coin to toggle.
+         */
+        const handleWatchlistAction = (coinId) => {
+            if (userWatchlist.includes(coinId)) {
+                removeFromWatchlist(coinId);
+            } else {
+                addToWatchlist(coinId);
+            }
+        };
+        
+        /**
+         * Updates the visual state (star icon) of watchlist buttons for a specific coin.
+         * @param {string} coinId - The ID of the coin whose buttons to update.
+         */
+        const updateWatchlistButtons = (coinId) => {
+            const buttons = document.querySelectorAll(`.watchlist-action[data-coin-id="${coinId}"]`);
+            const isInWatchlist = userWatchlist.includes(coinId);
+            buttons.forEach(btn => {
+                btn.innerHTML = isInWatchlist ? '★' : '☆';
+                if(isInWatchlist) {
+                    btn.classList.add('in-watchlist');
+                } else {
+                    btn.classList.remove('in-watchlist');
+                }
+            });
+        };
+
+
+        // =================================================================
+        // CHART.JS MODAL LOGIC
+        // =================================================================
+        
+        /**
+         * Opens the modal and fetches/displays the price chart for a coin.
+         * @param {string} coinId - The ID of the coin.
+         * @param {string} coinName - The name of the coin.
+         */
+        const openChartModal = async (coinId, coinName) => {
+            modalCoinName.textContent = `${coinName} (7-Day Price Chart)`;
+            chartModal.style.display = 'flex';
+            
+            // Show a temporary loading state inside the chart
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+            const ctx = chartCanvas.getContext('2d');
+            ctx.clearRect(0, 0, chartCanvas.width, chartCanvas.height);
+            ctx.fillStyle = 'white';
+            ctx.textAlign = 'center';
+            ctx.fillText('Loading chart data...', chartCanvas.width/2, chartCanvas.height/2);
+
+            // Fetch data and render chart
+            const chartData = await fetchCoinChartData(coinId);
+            if (chartData && chartData.prices) {
+                renderChart(chartData);
+            } else {
+                ctx.clearRect(0, 0, chartCanvas.width, chartCanvas.height);
+                ctx.fillText('Could not load chart data.', chartCanvas.width/2, chartCanvas.height/2);
+            }
+        };
+
+        /**
+         * Renders the chart using Chart.js.
+         * @param {Object} data - The historical data from CoinGecko API.
+         */
+        const renderChart = (data) => {
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+            
+            const labels = data.prices.map(pricePoint => new Date(pricePoint[0]).toLocaleDateString());
+            const prices = data.prices.map(pricePoint => pricePoint[1]);
+            
+            const isPriceUp = prices[prices.length - 1] >= prices[0];
+            const borderColor = isPriceUp ? 'rgba(76, 175, 80, 1)' : 'rgba(244, 67, 54, 1)';
+            const backgroundColor = isPriceUp ? 'rgba(76, 175, 80, 0.2)' : 'rgba(244, 67, 54, 0.2)';
+
+            chartInstance = new Chart(chartCanvas, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Price (USD)',
+                        data: prices,
+                        borderColor: borderColor,
+                        backgroundColor: backgroundColor,
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        tension: 0.1,
+                        fill: true,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            ticks: { color: 'white' },
+                            grid: { color: 'rgba(255, 255, 255, 0.1)' }
+                        },
+                        y: {
+                            ticks: { 
+                                color: 'white',
+                                callback: function(value, index, values) {
+                                    return '$' + value.toLocaleString();
+                                }
+                            },
+                            grid: { color: 'rgba(255, 255, 255, 0.1)' }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.parsed.y !== null) {
+                                        label += new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(context.parsed.y);
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        };
+
+        // Event listener to close the modal
+        closeModalBtn.addEventListener('click', () => {
+            chartModal.style.display = 'none';
+            if (chartInstance) {
+                chartInstance.destroy();
+                chartInstance = null;
+            }
+        });
+        
+        // Close modal if user clicks outside of the content
+        window.addEventListener('click', (event) => {
+            if (event.target == chartModal) {
+                chartModal.style.display = 'none';
+                 if (chartInstance) {
+                    chartInstance.destroy();
+                    chartInstance = null;
+                }
+            }
+        });
+
+    });
+    </script>
+</body>
+</html>
